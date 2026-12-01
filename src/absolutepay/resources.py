@@ -104,45 +104,60 @@ class Fees(_Resource):
 class Payouts(_Resource):
     """Send batch crypto payouts (scope: `payouts:write`; reads use `payouts:read`)."""
 
-    def create(self, items: Sequence[dict], *, idempotency_key: Optional[str] = None) -> Json:
+    def create(
+        self, items: Sequence[dict], *, fee_mode: Optional[str] = None, idempotency_key: Optional[str] = None
+    ) -> Json:
         """Submit a batch of crypto payouts in a single request (money POST).
 
         Args:
             items: The payout line items — a sequence of dicts, one per recipient (each
                 specifying the destination address/chain, currency, and amount as a decimal
                 STRING). Sent as the `items` array.
+            fee_mode: Who pays the fee. ``"sender"`` (server default): the recipient gets exactly
+                the amount and the balance pays amount + fee. ``"recipient"``: the balance pays
+                exactly the amount and the fee comes out of what the recipient gets. Preview it
+                with ``fees.preview(payment_type="PAYOUT", chain=..., fee_mode=...)``.
             idempotency_key: Optional client-chosen key that makes retries safe: replaying the
                 same key returns the ORIGINAL batch instead of paying out again. Sent as the
                 `Idempotency-Key` header (outside the request signature).
 
         Returns:
-            A dict describing the created payout batch (batch id and per-item status).
+            A dict describing the created payout batch (batch id and per-item status). Each
+            sub-order reports one total ``fee``.
 
         Raises:
-            AbsolutePayError: on a non-2xx response (e.g. 403 missing `payouts:write`,
-                insufficient balance, or 409 idempotency conflict).
+            AbsolutePayError: on a non-2xx response, e.g. 403 missing `payouts:write`,
+                409 ``insufficient_balance`` or an idempotency conflict, 400 ``amount_below_fee``
+                (the recipient pays and the amount does not cover the fee), or 503
+                ``fee_unavailable`` (the fee can't be priced right now; retry shortly).
 
         Example:
             ```python
             batch = client.payouts.create(
                 [
-                    {"address": "T...", "chain": "TRX",
+                    {"recipientAddress": "T...", "chain": "TRX",
                      "amount": {"amount": "50.00", "currency": "USDT"}},
                 ],
+                fee_mode="recipient",
                 idempotency_key="payroll-2026-07-01",
             )
             ```
         """
-        return self._c.request("POST", "/v1/payouts", {"items": list(items)}, _idem(idempotency_key))
+        body = clean({"items": list(items), "feeMode": fee_mode})
+        return self._c.request("POST", "/v1/payouts", body, _idem(idempotency_key))
 
     def options(self, *, currency: str) -> Json:
-        """List the chains a currency can be paid out on, with per-chain fees and limits.
+        """List the chains a currency can be paid out on, with their limits.
+
+        Options carry no fee; price a payout with
+        ``fees.preview(payment_type="PAYOUT", chain=..., fee_mode=...)``.
 
         Args:
             currency: The payout currency, e.g. `"USDT"`.
 
         Returns:
-            ``{"items": [...]}`` — supported chains with their withdraw fee and min/max limits.
+            ``{"items": [...]}`` — supported chains with ``label``, ``minWithdraw`` /
+            ``maxWithdraw``, ``minConfirm`` and ``memoRequired``.
 
         Raises:
             AbsolutePayError: on a non-2xx response.
@@ -162,6 +177,45 @@ class Payouts(_Resource):
             AbsolutePayError: on a non-2xx response (e.g. 404 if unknown).
         """
         return self._c.request("GET", f"/v1/payouts/{path_seg(id)}")
+
+    def records(
+        self,
+        *,
+        currency: Optional[str] = None,
+        from_: Optional[int] = None,
+        to: Optional[int] = None,
+        withdraw_order_id: Optional[str] = None,
+        limit: Optional[int] = None,
+        offset: Optional[int] = None,
+    ) -> Json:
+        """List on-chain payout records, one row per payout item (scope: `payouts:read`).
+
+        Args:
+            currency: Filter by currency. Optional.
+            from_: Start of the window, epoch MILLISECONDS (maps to the `from` query param).
+            to: End of the window, epoch MILLISECONDS. At most 30 days after ``from_``; the
+                default window is the last 7 days.
+            withdraw_order_id: One payout item, ``<merchantBatchNo>_<index>``.
+            limit: Page size (1-100).
+            offset: Rows to skip. This list pages by offset; ``nextCursor`` is always ``None``.
+
+        Returns:
+            ``{"items": [...], "nextCursor": None}``. Each row has ``txId``, ``chain``,
+            ``address``, ``state`` and the requested ``amount``. ``fee`` is the item's total
+            fee and is absent when the row matches none of your payouts.
+
+        Raises:
+            AbsolutePayError: on a non-2xx response (e.g. 400 ``invalid_range``).
+        """
+        params = {
+            "currency": currency,
+            "from": from_,
+            "to": to,
+            "withdrawOrderId": withdraw_order_id,
+            "limit": limit,
+            "offset": offset,
+        }
+        return self._c.request("GET", "/v1/payouts/records" + qs(params))
 
 
 class Refunds(_Resource):
