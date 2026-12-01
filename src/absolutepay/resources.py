@@ -74,7 +74,13 @@ class Fees(_Resource):
     """Preview the total fee before a payment (scope: `balances:read`)."""
 
     def preview(
-        self, *, amount: str, currency: str, payment_type: Optional[str] = None, chain: Optional[str] = None
+        self,
+        *,
+        amount: str,
+        currency: str,
+        payment_type: Optional[str] = None,
+        chain: Optional[str] = None,
+        fee_mode: Optional[str] = None,
     ) -> Json:
         """Preview the fee that would apply to an amount, without moving any funds.
 
@@ -85,9 +91,13 @@ class Fees(_Resource):
                 defaults to `CHECKOUT` server-side.
             chain: Network for the fee (e.g. `"MATIC"`). Required when ``payment_type`` is
                 ``"WITHDRAWAL"``/``"PAYOUT"`` (payout fees are per-chain); ignored for pay-in.
+            fee_mode: Payout only: who pays the fee, ``"sender"`` (server default) or
+                ``"recipient"``. See ``payouts.create``.
 
         Returns:
-            A dict with the total ``fee`` and the ``net`` amount (``amount - fee``).
+            A dict with the total ``fee`` and the ``net`` amount (``amount - fee``). For a
+            payout, ``net`` is what the recipient gets, and the response adds ``feeMode`` and
+            ``debit`` (what leaves the balance).
 
         Raises:
             AbsolutePayError: ``chain_required`` (400) if ``payment_type`` is
@@ -97,7 +107,16 @@ class Fees(_Resource):
             raise AbsolutePayError(400, "chain_required", "a chain is required to preview a payout/withdrawal fee")
         return self._c.request(
             "GET",
-            "/v1/fees/preview" + qs({"amount": amount, "currency": currency, "paymentType": payment_type, "chain": chain}),
+            "/v1/fees/preview"
+            + qs(
+                {
+                    "amount": amount,
+                    "currency": currency,
+                    "paymentType": payment_type,
+                    "chain": chain,
+                    "feeMode": fee_mode,
+                }
+            ),
         )
 
 
