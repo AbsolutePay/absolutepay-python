@@ -4,11 +4,11 @@ build-backend = "hatchling.build"
 
 [project]
 name = "absolutepay"
-version = "0.6.1"
+version = "0.7.0"
 description = "Official AbsolutePay API client for Python — payments, payouts, invoices, conversions, off-ramp, gift cards, and signed webhooks."
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 authors = [{ name = "AbsolutePay" }]
 keywords = ["absolutepay", "payments", "crypto", "payouts", "webhooks", "api", "sdk"]
 classifiers = [
@@ -16,7 +16,6 @@ classifiers = [
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",

@@ -10,7 +10,7 @@ Official AbsolutePay API client for Python. Server-side only — your API key an
 pip install absolutepay
 ```
 
-Requires Python 3.9+.
+Requires Python 3.10+.
 
 ## Environments
 
@@ -37,8 +37,9 @@ ap = AbsolutePay(
 
 balances = ap.balances.list()          # {"items": [...]}
 preview = ap.fees.preview(amount="100", currency="USDT")
-# Withdrawal/payout fees are per-chain — pass `chain`:
-payout_fee = ap.fees.preview(amount="100", currency="USDT", payment_type="WITHDRAWAL", chain="MATIC")
+# Payout fees are per-chain — pass `chain`, and optionally who pays the fee:
+payout_fee = ap.fees.preview(amount="100", currency="USDT", payment_type="PAYOUT", chain="MATIC", fee_mode="recipient")
+# → {"fee": ..., "net": ... (what the recipient gets), "debit": ... (what leaves your balance), "feeMode": "recipient"}
 
 # Hosted checkout link — the payer picks which asset/chain to pay with on the page
 checkout = ap.checkouts.create(
@@ -104,6 +105,25 @@ ap.conversions.execute(
     buy={"amount": q["buyAmount"], "currency": q["buyCurrency"]},
     idempotency_key="convert-001",
 )
+```
+
+### Payouts and fees
+
+`payouts.options(currency=...)` lists the chains and their limits; it carries no fee. Price a payout with `fees.preview(payment_type="PAYOUT", chain=..., fee_mode=...)`, then send it with the same `fee_mode`:
+
+- `"sender"` (default): the recipient gets exactly the amount; your balance pays amount + fee.
+- `"recipient"`: your balance pays exactly the amount; the fee comes out of what the recipient gets. An amount that does not cover the fee fails with `400 amount_below_fee`.
+
+A `503 fee_unavailable` means the fee can't be priced right now; retry shortly. Each sub-order reports one total `fee`.
+
+```python
+item = {"recipientAddress": "0xabc…", "chain": "MATIC", "amount": {"amount": "50.00", "currency": "USDT"}}
+quote = ap.fees.preview(amount="50.00", currency="USDT", payment_type="PAYOUT", chain="MATIC", fee_mode="recipient")
+print(quote["fee"], quote["net"], quote["debit"])
+ap.payouts.create([item], fee_mode="recipient", idempotency_key="payout-001")
+
+# On-chain rows (tx hash, state); `fee` is the item's total fee and may be absent
+rows = ap.payouts.records(currency="USDT", limit=50)
 ```
 
 ### Deposits (own-balance receive addresses)

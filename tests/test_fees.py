@@ -26,3 +26,22 @@ def test_omits_chain_for_pay_in(monkeypatch):
     cap = install(monkeypatch, payload={"amount": "4", "currency": "USDT", "paymentType": "CHECKOUT", "fee": "0.04", "net": "3.96"})
     client().fees.preview(amount="4", currency="USDT")
     assert cap["url"] == "https://api.test/v1/fees/preview?amount=4&currency=USDT"
+
+
+def test_forwards_fee_mode_for_payout(monkeypatch):
+    payload = {
+        "amount": "10",
+        "currency": "USDT",
+        "paymentType": "PAYOUT",
+        "fee": "0.50",
+        "net": "9.50",
+        "feeMode": "recipient",
+        "debit": "10",
+    }
+    cap = install(monkeypatch, payload=payload)
+    out = client().fees.preview(amount="10", currency="USDT", payment_type="PAYOUT", chain="MATIC", fee_mode="recipient")
+    assert cap["url"] == (
+        "https://api.test/v1/fees/preview?amount=10&currency=USDT&paymentType=PAYOUT&chain=MATIC&feeMode=recipient"
+    )
+    assert out["debit"] == "10"
+    assert out["net"] == "9.50"
