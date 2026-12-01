@@ -10,7 +10,7 @@ Official AbsolutePay API client for Python. Server-side only — your API key an
 pip install absolutepay
 ```
 
-Requires Python 3.9+.
+Requires Python 3.10+.
 
 ## Environments
 
