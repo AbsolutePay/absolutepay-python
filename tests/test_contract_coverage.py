@@ -68,9 +68,45 @@ OP_MAP = {
     "submitOffRampBankMaterials": "offramp.submit_bank_materials",
 }
 
-# Operations deliberately NOT wrapped (documented gaps, not drift). The SDK now covers the
-# entire customer contract, so this set is empty.
-UNWRAPPED: set[str] = set()
+# Operations deliberately NOT wrapped yet (documented gaps, not drift). Call them with
+# ``client.request(...)`` until they get a typed method.
+UNWRAPPED: set[str] = {
+    "acceptCheckoutUnderpayment",
+    "cancelOnRampOrder",
+    "checkRecordNow",
+    "confirmOnRampOrder",
+    "createCustomer",
+    "createCustomerAddress",
+    "createCustomerEvmAddress",
+    "createOnRampOrder",
+    "deleteCustomer",
+    "deleteCustomerAddress",
+    "getCheckoutTransaction",
+    "getConversion",
+    "getCustomer",
+    "getCustomerAddress",
+    "getInvoiceTransaction",
+    "getOnRampOrder",
+    "getRecordCheck",
+    "getSupportCase",
+    "listConversionCurrencies",
+    "listConversionPairs",
+    "listCustomerAddresses",
+    "listCustomerChains",
+    "listCustomerPayments",
+    "listCustomers",
+    "listOnRampBanks",
+    "listOnRampOrders",
+    "listPayoutRecords",
+    "listRefundChains",
+    "listSupportCases",
+    "onRampQuote",
+    "openSupportCase",
+    "refundCheckoutOverpayment",
+    "simulateCustomerPayment",
+    "updateCustomer",
+    "writeOnSupportCase",
+}
 
 
 def _spec_operation_ids() -> set[str]:
